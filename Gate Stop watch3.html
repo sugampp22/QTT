@@ -1,0 +1,1430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Tracker | Multi-Mode Performance Tracker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        :root {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #cbd5e1;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-amber: #f59e0b;
+            --accent-blue: #3b82f6;
+            --border-color: #475569;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            padding: 80px 0 100px;
+            overflow-x: hidden;
+        }
+
+        /* Header */
+        header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background-color: var(--bg-secondary);
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            z-index: 100;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent-green);
+        }
+
+        .current-task-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .task-label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .current-task {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: var(--accent-green);
+            min-width: 120px;
+        }
+
+        .edit-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: color 0.2s;
+        }
+
+        .edit-btn:hover {
+            color: var(--accent-amber);
+        }
+
+        .timers {
+            display: flex;
+            gap: 30px;
+        }
+
+        .timer-container {
+            text-align: center;
+        }
+
+        .timer-label {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-bottom: 5px;
+        }
+
+        .timer {
+            font-size: 1.5rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+        }
+
+        #current-timer {
+            color: var(--accent-green);
+        }
+
+        #last-slot-timer {
+            color: var(--accent-blue);
+        }
+
+        .paused-indicator {
+            display: inline-block;
+            color: var(--accent-red);
+            font-size: 0.8rem;
+            margin-left: 5px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Edit Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .modal {
+            background-color: var(--bg-secondary);
+            padding: 30px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-title {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: var(--accent-green);
+        }
+
+        .modal-input {
+            width: 100%;
+            padding: 12px 15px;
+            background-color: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 5px;
+            color: var(--text-primary);
+            font-size: 1.2rem;
+            margin-bottom: 20px;
+        }
+
+        .modal-input:focus {
+            outline: none;
+            border-color: var(--accent-green);
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 15px;
+        }
+
+        .modal-btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .modal-btn.confirm {
+            background-color: var(--accent-green);
+            color: white;
+        }
+
+        .modal-btn.confirm:hover {
+            background-color: #0da271;
+        }
+
+        .modal-btn.cancel {
+            background-color: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .modal-btn.cancel:hover {
+            background-color: #3c4a5e;
+        }
+
+        /* Statistics Modal */
+        .stats-modal {
+            background-color: var(--bg-secondary);
+            padding: 20px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 700px;
+            max-height: 80vh;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+
+        .stats-title {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: var(--accent-blue);
+            text-align: center;
+        }
+
+        .stats-table-container {
+            max-height: 50vh;
+            overflow-y: auto;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            border: 1px solid var(--border-color);
+        }
+
+        .stats-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .stats-table th {
+            background-color: var(--bg-tertiary);
+            padding: 12px 10px;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-secondary);
+            position: sticky;
+            top: 0;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .stats-table td {
+            padding: 10px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .stats-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .stats-table tr:hover {
+            background-color: rgba(255, 255, 255, 0.03);
+        }
+
+        .date-cell {
+            color: var(--accent-green);
+            font-weight: 600;
+        }
+
+        .today-row {
+            background-color: rgba(59, 130, 246, 0.1);
+        }
+
+        .count-cell {
+            text-align: center;
+        }
+
+        .time-cell {
+            text-align: center;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* PDF Export Button in Modal */
+        .pdf-export-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background-color: var(--accent-red);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            padding: 8px 15px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background-color 0.2s;
+            z-index: 1001;
+        }
+
+        .pdf-export-btn:hover {
+            background-color: #dc2626;
+        }
+
+        .pdf-export-btn i {
+            font-size: 1.2rem;
+        }
+
+        /* Hard Questions List in Stats Modal */
+        .hard-questions-section {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: var(--bg-tertiary);
+            border-radius: 5px;
+            border: 1px solid var(--border-color);
+        }
+
+        .hard-questions-title {
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            color: var(--accent-red);
+        }
+
+        .hard-questions-list {
+            max-height: 150px;
+            overflow-y: auto;
+            padding: 5px;
+        }
+
+        .hard-question-item {
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--accent-red);
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .hard-question-item:last-child {
+            border-bottom: none;
+        }
+
+        /* Table */
+        .table-container {
+            margin: 20px;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+            max-height: calc(100vh - 220px);
+            overflow-y: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead {
+            background-color: var(--bg-tertiary);
+            position: sticky;
+            top: 0;
+        }
+
+        th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-secondary);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        td {
+            padding: 15px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        tbody tr {
+            transition: background-color 0.2s;
+        }
+
+        tbody tr:hover {
+            background-color: rgba(255, 255, 255, 0.03);
+        }
+
+        .red-row {
+            color: var(--accent-red);
+        }
+
+        .green-row {
+            color: var(--accent-green);
+        }
+
+        .empty-table {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-secondary);
+            font-style: italic;
+        }
+
+        /* Footer with buttons */
+        footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background-color: var(--bg-secondary);
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            border-top: 1px solid var(--border-color);
+            z-index: 100;
+        }
+
+        .action-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            border: none;
+            color: white;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+            transition: all 0.2s;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        .action-btn:active {
+            transform: translateY(0);
+        }
+
+        .action-btn i {
+            font-size: 1.5rem;
+            margin-bottom: 5px;
+        }
+
+        .btn-red {
+            background-color: var(--accent-red);
+        }
+
+        .btn-green {
+            background-color: var(--accent-green);
+        }
+
+        .btn-amber {
+            background-color: var(--accent-amber);
+        }
+
+        /* Info floating button */
+        .info-btn {
+            position: fixed;
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            background-color: var(--accent-blue);
+            color: white;
+            font-weight: bold;
+            font-size: 1.5rem;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+            transition: all 0.2s;
+            z-index: 99;
+        }
+
+        .info-btn:hover {
+            transform: translateY(-50%) scale(1.1);
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column;
+                gap: 15px;
+                padding: 15px;
+            }
+            
+            .current-task-container {
+                order: 1;
+                width: 100%;
+                justify-content: center;
+            }
+            
+            .timers {
+                order: 2;
+                width: 100%;
+                justify-content: center;
+            }
+            
+            body {
+                padding: 150px 0 100px;
+            }
+            
+            .table-container {
+                margin: 10px;
+                max-height: calc(100vh - 260px);
+            }
+            
+            th, td {
+                padding: 12px 10px;
+                font-size: 0.9rem;
+            }
+            
+            .info-btn {
+                left: 10px;
+                width: 45px;
+                height: 45px;
+                font-size: 1.3rem;
+            }
+            
+            .stats-modal {
+                max-width: 95%;
+                padding: 15px;
+            }
+            
+            .stats-table th,
+            .stats-table td {
+                padding: 8px 6px;
+                font-size: 0.85rem;
+            }
+            
+            .pdf-export-btn {
+                position: relative;
+                top: 0;
+                right: 0;
+                margin-bottom: 15px;
+                width: 100%;
+                justify-content: center;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .action-btn {
+                width: 60px;
+                height: 60px;
+                font-size: 0.8rem;
+            }
+            
+            .action-btn i {
+                font-size: 1.3rem;
+            }
+            
+            .current-task {
+                font-size: 1.5rem;
+            }
+            
+            .timer {
+                font-size: 1.3rem;
+            }
+            
+            footer {
+                gap: 10px;
+                padding: 10px;
+            }
+            
+            .info-btn {
+                width: 40px;
+                height: 40px;
+                font-size: 1.2rem;
+                left: 5px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header>
+        <div class="logo">STUDY TRACKER</div>
+        
+        <div class="current-task-container">
+            <div class="task-label">CURRENT TASK</div>
+            <div class="current-task" id="current-task">10Z1</div>
+            <button class="edit-btn" id="edit-btn">
+                <i class="fas fa-edit"></i>
+            </button>
+        </div>
+        
+        <div class="timers">
+            <div class="timer-container">
+                <div class="timer-label">CURRENT QUESTION</div>
+                <div class="timer" id="current-timer">00:00:00</div>
+            </div>
+            
+            <div class="timer-container">
+                <div class="timer-label">LAST SLOT TIME</div>
+                <div class="timer" id="last-slot-timer">00:00:00</div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Edit Modal -->
+    <div class="modal-overlay" id="edit-modal">
+        <div class="modal">
+            <h2 class="modal-title">Edit Current Task</h2>
+            <input type="text" class="modal-input" id="task-input" placeholder="Enter task ID (e.g., 5A10)" value="10Z1">
+            <div class="modal-buttons">
+                <button class="modal-btn cancel" id="cancel-btn">Cancel</button>
+                <button class="modal-btn confirm" id="confirm-btn">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Statistics Modal with PDF Export -->
+    <div class="modal-overlay" id="stats-modal">
+        <div class="modal stats-modal">
+            <!-- PDF Export Button - Top Right -->
+            <button class="pdf-export-btn" id="pdf-export-btn">
+                <i class="fas fa-file-pdf"></i>
+                Export PDF
+            </button>
+            
+            <h2 class="stats-title">Study Statistics by Date</h2>
+            <div class="stats-table-container">
+                <table class="stats-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Questions</th>
+                            <th>Avg Time</th>
+                            <th>Total Study</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stats-table-body">
+                        <!-- Statistics rows will be inserted here dynamically -->
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Hard Questions Section -->
+            <div class="hard-questions-section">
+                <div class="hard-questions-title">Hard Questions (Red Rows)</div>
+                <div class="hard-questions-list" id="hard-questions-list">
+                    <!-- Hard questions will be listed here dynamically -->
+                </div>
+            </div>
+            
+            <div class="modal-buttons">
+                <button class="modal-btn cancel" id="close-stats-btn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Data Table -->
+    <main>
+        <div class="table-container">
+            <table id="data-table">
+                <thead>
+                    <tr>
+                        <th>Question ID</th>
+                        <th>Time Taken</th>
+                        <th>Clock Timestamp</th>
+                        <th>Running Daily Total</th>
+                    </tr>
+                </thead>
+                <tbody id="table-body">
+                    <!-- Rows will be inserted here dynamically -->
+                </tbody>
+            </table>
+            <div class="empty-table" id="empty-table">No sessions logged yet. Start tracking your study sessions!</div>
+        </div>
+    </main>
+
+    <!-- Info Floating Button -->
+    <button class="info-btn" id="info-btn">i</button>
+
+    <!-- Footer with action buttons -->
+    <footer>
+        <button class="action-btn btn-red" id="red-btn">
+            <i class="fas fa-times-circle"></i>
+            <span>Next/Hard</span>
+        </button>
+        
+        <button class="action-btn btn-amber" id="pause-btn">
+            <i class="fas fa-play"></i>
+            <span>Resume</span>
+        </button>
+        
+        <button class="action-btn btn-green" id="green-btn">
+            <i class="fas fa-check-circle"></i>
+            <span>Next/Easy</span>
+        </button>
+    </footer>
+
+    <script>
+        // App State
+        const state = {
+            currentTask: "10Z1",
+            currentTimer: 0,
+            lastSlotTimer: 0,
+            dailyTotalTime: 0,
+            isPaused: true,
+            sessions: [],
+            allTimeSessions: [], // Store sessions from all dates
+            currentTimerInterval: null,
+            lastSlotTimerInterval: null,
+            dailyTimerInterval: null,
+            lastResumeTime: null
+        };
+
+        // DOM Elements
+        const currentTaskEl = document.getElementById('current-task');
+        const currentTimerEl = document.getElementById('current-timer');
+        const lastSlotTimerEl = document.getElementById('last-slot-timer');
+        const editBtn = document.getElementById('edit-btn');
+        const editModal = document.getElementById('edit-modal');
+        const statsModal = document.getElementById('stats-modal');
+        const pdfExportBtn = document.getElementById('pdf-export-btn');
+        const taskInput = document.getElementById('task-input');
+        const confirmBtn = document.getElementById('confirm-btn');
+        const cancelBtn = document.getElementById('cancel-btn');
+        const redBtn = document.getElementById('red-btn');
+        const greenBtn = document.getElementById('green-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const infoBtn = document.getElementById('info-btn');
+        const closeStatsBtn = document.getElementById('close-stats-btn');
+        const tableBody = document.getElementById('table-body');
+        const statsTableBody = document.getElementById('stats-table-body');
+        const hardQuestionsList = document.getElementById('hard-questions-list');
+        const emptyTableEl = document.getElementById('empty-table');
+
+        // Month abbreviations for timestamp
+        const monthAbbr = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", 
+                          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+        // Function to format timestamp in "01Jan-02:00 AM" format
+        function getFormattedTimestamp() {
+            const now = new Date();
+            
+            // Get day (two digits)
+            const day = String(now.getDate()).padStart(2, '0');
+            
+            // Get month abbreviation
+            const month = monthAbbr[now.getMonth()];
+            
+            // Get time in 12-hour format with AM/PM
+            let hours = now.getHours();
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const ampm = hours >= 12 ? 'PM' : 'AM';
+            
+            // Convert to 12-hour format
+            hours = hours % 12;
+            hours = hours ? hours : 12; // 0 should be 12
+            hours = String(hours).padStart(2, '0');
+            
+            // Return formatted timestamp
+            return `${day}${month}-${hours}:${minutes} ${ampm}`;
+        }
+
+        // Function to get date in "01Jan" format
+        function getFormattedDate(dateString = null) {
+            let date;
+            if (dateString) {
+                // Try to parse from timestamp string like "01Jan-02:00 AM"
+                const match = dateString.match(/^(\d{2})([A-Za-z]{3})-/);
+                if (match) {
+                    const day = match[1];
+                    const month = match[2];
+                    const currentYear = new Date().getFullYear();
+                    // Create date object (we'll use current year as default)
+                    date = new Date(`${month} ${day}, ${currentYear}`);
+                } else {
+                    date = new Date(dateString);
+                }
+            } else {
+                date = new Date();
+            }
+            
+            const day = String(date.getDate()).padStart(2, '0');
+            const month = monthAbbr[date.getMonth()];
+            
+            return `${day}${month}`;
+        }
+
+        // Initialize timers (but don't start them yet)
+        function initTimers() {
+            // Clear any existing intervals
+            if (state.currentTimerInterval) clearInterval(state.currentTimerInterval);
+            if (state.lastSlotTimerInterval) clearInterval(state.lastSlotTimerInterval);
+            if (state.dailyTimerInterval) clearInterval(state.dailyTimerInterval);
+            
+            // Only start timers if not paused
+            if (!state.isPaused) {
+                // Start current question timer
+                state.currentTimerInterval = setInterval(() => {
+                    if (!state.isPaused) {
+                        state.currentTimer++;
+                        updateTimerDisplay(currentTimerEl, state.currentTimer);
+                    }
+                }, 1000);
+
+                // Start last slot timer
+                state.lastSlotTimerInterval = setInterval(() => {
+                    if (!state.isPaused) {
+                        state.lastSlotTimer++;
+                        updateTimerDisplay(lastSlotTimerEl, state.lastSlotTimer);
+                    }
+                }, 1000);
+
+                // Start daily total timer
+                state.dailyTimerInterval = setInterval(() => {
+                    if (!state.isPaused) {
+                        state.dailyTotalTime++;
+                    }
+                }, 1000);
+            }
+            
+            // Update display with current values
+            updateTimerDisplay(currentTimerEl, state.currentTimer);
+            updateTimerDisplay(lastSlotTimerEl, state.lastSlotTimer);
+        }
+
+        // Format time in seconds to HH:MM:SS
+        function formatTime(seconds) {
+            const hrs = Math.floor(seconds / 3600);
+            const mins = Math.floor((seconds % 3600) / 60);
+            const secs = seconds % 60;
+            
+            return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // Format seconds to minutes with one decimal
+        function formatMinutes(seconds) {
+            return (seconds / 60).toFixed(1);
+        }
+
+        // Format seconds to hours with one decimal
+        function formatHours(seconds) {
+            return (seconds / 3600).toFixed(1);
+        }
+
+        // Update timer display
+        function updateTimerDisplay(element, seconds) {
+            element.textContent = formatTime(seconds);
+            
+            // Add paused indicator if timers are paused
+            if (state.isPaused) {
+                // Remove existing paused indicator
+                const existingIndicator = element.nextElementSibling;
+                if (existingIndicator && existingIndicator.classList.contains('paused-indicator')) {
+                    existingIndicator.remove();
+                }
+                
+                // Add new paused indicator
+                const indicator = document.createElement('span');
+                indicator.className = 'paused-indicator';
+                indicator.textContent = 'PAUSED';
+                element.parentNode.insertBefore(indicator, element.nextSibling);
+            } else {
+                // Remove paused indicator if it exists
+                const existingIndicator = element.nextElementSibling;
+                if (existingIndicator && existingIndicator.classList.contains('paused-indicator')) {
+                    existingIndicator.remove();
+                }
+            }
+        }
+
+        // Update statistics table and hard questions list
+        function updateStatistics() {
+            // Clear stats table body
+            statsTableBody.innerHTML = '';
+            
+            // Group sessions by date
+            const sessionsByDate = {};
+            const allSessions = state.allTimeSessions.length > 0 ? state.allTimeSessions : state.sessions;
+            
+            // Add today's sessions to the all-time sessions
+            const today = getFormattedDate();
+            let todaySessionsAdded = false;
+            
+            state.sessions.forEach(session => {
+                const sessionDate = getFormattedDate(session.timestamp);
+                
+                if (sessionDate === today) {
+                    // Check if this session is already in allTimeSessions
+                    const existingSession = state.allTimeSessions.find(s => 
+                        s.id === session.id && s.timestamp === session.timestamp && s.timeTaken === session.timeTaken
+                    );
+                    
+                    if (!existingSession) {
+                        state.allTimeSessions.push(session);
+                        todaySessionsAdded = true;
+                    }
+                }
+            });
+            
+            // Save if we added new sessions
+            if (todaySessionsAdded) {
+                saveToLocalStorage();
+            }
+            
+            // Now group all sessions by date
+            state.allTimeSessions.forEach(session => {
+                const sessionDate = getFormattedDate(session.timestamp);
+                
+                if (!sessionsByDate[sessionDate]) {
+                    sessionsByDate[sessionDate] = {
+                        totalQuestions: 0,
+                        totalTime: 0,
+                        sessions: []
+                    };
+                }
+                
+                sessionsByDate[sessionDate].totalQuestions++;
+                sessionsByDate[sessionDate].totalTime += session.timeTaken;
+                sessionsByDate[sessionDate].sessions.push(session);
+            });
+            
+            // Sort dates in descending order (most recent first)
+            const sortedDates = Object.keys(sessionsByDate).sort((a, b) => {
+                // Convert date strings to comparable format
+                const dateA = new Date(`${a.slice(2)} ${a.slice(0,2)}, ${new Date().getFullYear()}`);
+                const dateB = new Date(`${b.slice(2)} ${b.slice(0,2)}, ${new Date().getFullYear()}`);
+                return dateB - dateA;
+            });
+            
+            // Add rows to stats table
+            sortedDates.forEach((date, index) => {
+                const dateData = sessionsByDate[date];
+                const avgTimePerQuestion = dateData.totalQuestions > 0 ? 
+                    formatMinutes(dateData.totalTime / dateData.totalQuestions) : '0.0';
+                const totalStudyHours = formatHours(dateData.totalTime);
+                
+                const row = document.createElement('tr');
+                if (date === today) {
+                    row.className = 'today-row';
+                }
+                
+                row.innerHTML = `
+                    <td class="date-cell">${date}</td>
+                    <td class="count-cell">${dateData.totalQuestions}</td>
+                    <td class="time-cell">${avgTimePerQuestion} min</td>
+                    <td class="time-cell">${totalStudyHours} hrs</td>
+                `;
+                
+                statsTableBody.appendChild(row);
+            });
+            
+            // If no data yet
+            if (sortedDates.length === 0) {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td colspan="4" style="text-align: center; padding: 20px; color: var(--text-secondary);">
+                        No study data available yet
+                    </td>
+                `;
+                statsTableBody.appendChild(row);
+            }
+            
+            // Update hard questions list
+            updateHardQuestionsList();
+        }
+
+        // Update hard questions list in the stats modal
+        function updateHardQuestionsList() {
+            // Clear hard questions list
+            hardQuestionsList.innerHTML = '';
+            
+            // Filter only hard questions (red rows) from all time sessions
+            const hardQuestions = state.allTimeSessions.filter(session => session.isHard);
+            
+            if (hardQuestions.length === 0) {
+                const emptyMsg = document.createElement('div');
+                emptyMsg.className = 'hard-question-item';
+                emptyMsg.textContent = 'No hard questions recorded yet';
+                emptyMsg.style.color = 'var(--text-secondary)';
+                emptyMsg.style.fontStyle = 'italic';
+                hardQuestionsList.appendChild(emptyMsg);
+                return;
+            }
+            
+            // Sort hard questions by timestamp (most recent first, same as table)
+            hardQuestions.sort((a, b) => {
+                // Parse dates from timestamp strings
+                const dateA = parseDateFromTimestamp(a.timestamp);
+                const dateB = parseDateFromTimestamp(b.timestamp);
+                return dateB - dateA; // Descending (newest first)
+            });
+            
+            // Add each hard question to the list
+            hardQuestions.forEach(session => {
+                const item = document.createElement('div');
+                item.className = 'hard-question-item';
+                item.innerHTML = `
+                    <span>${session.id}</span>
+                    <span>${session.timestamp}</span>
+                `;
+                hardQuestionsList.appendChild(item);
+            });
+        }
+
+        // Parse date from timestamp string
+        function parseDateFromTimestamp(timestamp) {
+            const match = timestamp.match(/^(\d{2})([A-Za-z]{3})-(\d{2}):(\d{2}) (AM|PM)/);
+            if (match) {
+                const day = parseInt(match[1]);
+                const monthAbbrev = match[2];
+                const monthIndex = monthAbbr.findIndex(m => m.toLowerCase() === monthAbbrev.toLowerCase());
+                const year = new Date().getFullYear();
+                
+                let hours = parseInt(match[3]);
+                const minutes = parseInt(match[4]);
+                const ampm = match[5];
+                
+                // Convert to 24-hour format
+                if (ampm === 'PM' && hours < 12) hours += 12;
+                if (ampm === 'AM' && hours === 12) hours = 0;
+                
+                return new Date(year, monthIndex, day, hours, minutes);
+            }
+            return new Date();
+        }
+
+        // Generate PDF with only hard questions
+        function generatePDF() {
+            try {
+                // Filter only hard questions (red rows) from all time sessions
+                const hardQuestions = state.allTimeSessions.filter(session => session.isHard);
+                
+                if (hardQuestions.length === 0) {
+                    alert('No hard questions to export. Use the red button to mark questions as hard.');
+                    return;
+                }
+                
+                // Show loading state
+                const originalText = pdfExportBtn.innerHTML;
+                pdfExportBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating PDF...';
+                pdfExportBtn.disabled = true;
+                
+                // Sort hard questions by timestamp (most recent first, same as table)
+                hardQuestions.sort((a, b) => {
+                    const dateA = parseDateFromTimestamp(a.timestamp);
+                    const dateB = parseDateFromTimestamp(b.timestamp);
+                    return dateB - dateA; // Descending (newest first)
+                });
+                
+                // Create PDF document
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF('portrait', 'mm', 'a4');
+                
+                // Add title
+                doc.setFontSize(20);
+                doc.setTextColor(220, 53, 69); // Red color
+                doc.text('Study Tracker - Hard Questions Report', 105, 20, null, null, 'center');
+                
+                // Add date
+                doc.setFontSize(12);
+                doc.setTextColor(0, 0, 0); // Black color
+                const now = new Date();
+                const dateStr = now.toLocaleDateString('en-US', { 
+                    weekday: 'long', 
+                    year: 'numeric', 
+                    month: 'long', 
+                    day: 'numeric' 
+                });
+                doc.text(`Generated on: ${dateStr}`, 105, 30, null, null, 'center');
+                
+                // Add summary
+                doc.setFontSize(14);
+                doc.text(`Total Hard Questions: ${hardQuestions.length}`, 20, 45);
+                
+                // Create table data
+                const tableData = hardQuestions.map((session, index) => [
+                    index + 1,
+                    session.id,
+                    formatTime(session.timeTaken),
+                    session.timestamp,
+                    formatTime(session.dailyTotal)
+                ]);
+                
+                // Define table headers
+                const headers = [
+                    ['No.', 'Question ID', 'Time Taken', 'Timestamp', 'Daily Total']
+                ];
+                
+                // Add table to PDF
+                doc.autoTable({
+                    head: headers,
+                    body: tableData,
+                    startY: 55,
+                    theme: 'grid',
+                    headStyles: {
+                        fillColor: [220, 53, 69], // Red header
+                        textColor: 255,
+                        fontStyle: 'bold'
+                    },
+                    columnStyles: {
+                        0: { cellWidth: 15 }, // No. column
+                        1: { cellWidth: 40 }, // Question ID column
+                        2: { cellWidth: 40 }, // Time Taken column
+                        3: { cellWidth: 50 }, // Timestamp column
+                        4: { cellWidth: 40 }  // Daily Total column
+                    },
+                    margin: { left: 20 }
+                });
+                
+                // Add footer
+                const pageCount = doc.internal.getNumberOfPages();
+                for (let i = 1; i <= pageCount; i++) {
+                    doc.setPage(i);
+                    doc.setFontSize(10);
+                    doc.setTextColor(128, 128, 128);
+                    doc.text(
+                        `Page ${i} of ${pageCount}`,
+                        doc.internal.pageSize.getWidth() / 2,
+                        doc.internal.pageSize.getHeight() - 10,
+                        null,
+                        null,
+                        'center'
+                    );
+                }
+                
+                // Save the PDF
+                doc.save(`StudyTracker_HardQuestions_${now.getFullYear()}-${now.getMonth()+1}-${now.getDate()}.pdf`);
+                
+            } catch (error) {
+                console.error('Error generating PDF:', error);
+                alert('Error generating PDF. Please try again.');
+            } finally {
+                // Reset button
+                pdfExportBtn.innerHTML = '<i class="fas fa-file-pdf"></i> Export PDF';
+                pdfExportBtn.disabled = false;
+            }
+        }
+
+        // Increment question ID (handles alphanumeric patterns)
+        function incrementQuestionId(questionId) {
+            // Match pattern: any number, any letter A-Z, then any number at the end
+            const match = questionId.match(/^(\d+)([A-Z])(\d+)$/);
+            
+            if (match) {
+                const prefix = match[1];
+                const letter = match[2];
+                const number = parseInt(match[3]);
+                return `${prefix}${letter}${number + 1}`;
+            }
+            
+            // If pattern doesn't match, just append "1" at the end
+            return `${questionId}1`;
+        }
+
+        // Log session to table
+        function logSession(isHard = false) {
+            // Don't log if timers are paused
+            if (state.isPaused) {
+                alert('Please resume the timer before logging a session.');
+                return;
+            }
+            
+            const session = {
+                id: state.currentTask,
+                timeTaken: state.currentTimer,
+                timestamp: getFormattedTimestamp(),
+                dailyTotal: state.dailyTotalTime + state.currentTimer, // Add current time to daily total
+                isHard: isHard
+            };
+            
+            // Update daily total time
+            state.dailyTotalTime += state.currentTimer;
+            
+            // Add to beginning of sessions array
+            state.sessions.unshift(session);
+            
+            // Save to localStorage
+            saveToLocalStorage();
+            
+            // Update table
+            updateTable();
+            
+            // Update statistics and hard questions list
+            updateStatistics();
+            
+            // Reset current timer and increment question ID
+            state.currentTimer = 0;
+            updateTimerDisplay(currentTimerEl, 0);
+            
+            // Increment question ID for next task
+            state.currentTask = incrementQuestionId(state.currentTask);
+            currentTaskEl.textContent = state.currentTask;
+            
+            // Save the new state
+            saveToLocalStorage();
+        }
+
+        // Update table with sessions
+        function updateTable() {
+            // Clear table body
+            tableBody.innerHTML = '';
+            
+            // Show/hide empty table message
+            if (state.sessions.length === 0) {
+                emptyTableEl.style.display = 'block';
+                return;
+            } else {
+                emptyTableEl.style.display = 'none';
+            }
+            
+            // Add rows for each session
+            state.sessions.forEach(session => {
+                const row = document.createElement('tr');
+                row.className = session.isHard ? 'red-row' : 'green-row';
+                
+                row.innerHTML = `
+                    <td>${session.id}</td>
+                    <td>${formatTime(session.timeTaken)}</td>
+                    <td>${session.timestamp}</td>
+                    <td>${formatTime(session.dailyTotal)}</td>
+                `;
+                
+                tableBody.appendChild(row);
+            });
+        }
+
+        // Toggle pause/resume
+        function togglePause() {
+            state.isPaused = !state.isPaused;
+            
+            if (state.isPaused) {
+                // Pause timers
+                pauseBtn.innerHTML = '<i class="fas fa-play"></i><span>Resume</span>';
+                pauseBtn.classList.remove('btn-amber');
+                pauseBtn.classList.add('btn-green');
+                
+                // Clear intervals to stop timers
+                if (state.currentTimerInterval) clearInterval(state.currentTimerInterval);
+                if (state.lastSlotTimerInterval) clearInterval(state.lastSlotTimerInterval);
+                if (state.dailyTimerInterval) clearInterval(state.dailyTimerInterval);
+                
+                // Update timer displays to show paused state
+                updateTimerDisplay(currentTimerEl, state.currentTimer);
+                updateTimerDisplay(lastSlotTimerEl, state.lastSlotTimer);
+            } else {
+                // Resume timers
+                pauseBtn.innerHTML = '<i class="fas fa-pause"></i><span>Pause</span>';
+                pauseBtn.classList.remove('btn-green');
+                pauseBtn.classList.add('btn-amber');
+                
+                // Reset last slot timer to 0 when resuming
+                state.lastSlotTimer = 0;
+                updateTimerDisplay(lastSlotTimerEl, 0);
+                
+                // Start intervals to resume timers
+                initTimers();
+            }
+            
+            // Save the pause state
+            saveToLocalStorage();
+        }
+
+        // Save state to localStorage
+        function saveToLocalStorage() {
+            const data = {
+                sessions: state.sessions,
+                allTimeSessions: state.allTimeSessions,
+                dailyTotalTime: state.dailyTotalTime,
+                currentTimer: state.currentTimer,
+                lastSlotTimer: state.lastSlotTimer,
+                currentTask: state.currentTask,
+                isPaused: state.isPaused,
+                lastSavedTime: Date.now()
+            };
+            
+            localStorage.setItem('studyTrackerData', JSON.stringify(data));
+        }
+
+        // Load state from localStorage
+        function loadFromLocalStorage() {
+            const savedData = localStorage.getItem('studyTrackerData');
+            
+            if (savedData) {
+                const data = JSON.parse(savedData);
+                
+                state.sessions = data.sessions || [];
+                state.allTimeSessions = data.allTimeSessions || [];
+                state.dailyTotalTime = data.dailyTotalTime || 0;
+                state.currentTimer = data.currentTimer || 0;
+                state.lastSlotTimer = data.lastSlotTimer || 0;
+                state.currentTask = data.currentTask || "10Z1";
+                state.isPaused = data.isPaused !== undefined ? data.isPaused : true;
+                
+                // Update UI with loaded data
+                currentTaskEl.textContent = state.currentTask;
+                updateTimerDisplay(currentTimerEl, state.currentTimer);
+                updateTimerDisplay(lastSlotTimerEl, state.lastSlotTimer);
+                updateTable();
+                updateStatistics();
+                
+                // Set pause button state
+                if (state.isPaused) {
+                    pauseBtn.innerHTML = '<i class="fas fa-play"></i><span>Resume</span>';
+                    pauseBtn.classList.remove('btn-amber');
+                    pauseBtn.classList.add('btn-green');
+                } else {
+                    pauseBtn.innerHTML = '<i class="fas fa-pause"></i><span>Pause</span>';
+                    pauseBtn.classList.remove('btn-green');
+                    pauseBtn.classList.add('btn-amber');
+                }
+            }
+        }
+
+        // Event Listeners
+        editBtn.addEventListener('click', () => {
+            taskInput.value = state.currentTask;
+            editModal.classList.add('active');
+            taskInput.focus();
+        });
+
+        confirmBtn.addEventListener('click', () => {
+            const newTaskId = taskInput.value.trim();
+            
+            if (newTaskId) {
+                state.currentTask = newTaskId;
+                currentTaskEl.textContent = newTaskId;
+                
+                // Reset current timer for the new task
+                state.currentTimer = 0;
+                updateTimerDisplay(currentTimerEl, 0);
+                
+                saveToLocalStorage();
+            }
+            
+            editModal.classList.remove('active');
+        });
+
+        cancelBtn.addEventListener('click', () => {
+            editModal.classList.remove('active');
+        });
+
+        redBtn.addEventListener('click', () => {
+            logSession(true); // true = hard question
+        });
+
+        greenBtn.addEventListener('click', () => {
+            logSession(false); // false = easy question
+        });
+
+        pauseBtn.addEventListener('click', togglePause);
+
+        // Info button to show statistics
+        infoBtn.addEventListener('click', () => {
+            updateStatistics();
+            statsModal.classList.add('active');
+        });
+
+        closeStatsBtn.addEventListener('click', () => {
+            statsModal.classList.remove('active');
+        });
+
+        // PDF Export button
+        pdfExportBtn.addEventListener('click', generatePDF);
+
+        // Close modals when clicking outside
+        editModal.addEventListener('click', (e) => {
+            if (e.target === editModal) {
+                editModal.classList.remove('active');
+            }
+        });
+
+        statsModal.addEventListener('click', (e) => {
+            if (e.target === statsModal) {
+                statsModal.classList.remove('active');
+            }
+        });
+
+        // Handle Enter/Escape keys in modals
+        taskInput.addEventListener('keyup', (e) => {
+            if (e.key === 'Enter') confirmBtn.click();
+            if (e.key === 'Escape') cancelBtn.click();
+        });
+
+        // Initialize the app
+        function initApp() {
+            // Load data from localStorage
+            loadFromLocalStorage();
+            
+            // Initialize timers but don't start them if paused
+            initTimers();
+            
+            // Show initial state
+            updateTimerDisplay(currentTimerEl, state.currentTimer);
+            updateTimerDisplay(lastSlotTimerEl, state.lastSlotTimer);
+            
+            // Update statistics
+            updateStatistics();
+        }
+
+        // Start the app when page loads
+        window.addEventListener('load', initApp);
+
+        // Save data before page unload
+        window.addEventListener('beforeunload', saveToLocalStorage);
+        
+        // Auto-save every 30 seconds while the app is running
+        setInterval(() => {
+            saveToLocalStorage();
+        }, 30000);
+    </script>
+</body>
+</html>
